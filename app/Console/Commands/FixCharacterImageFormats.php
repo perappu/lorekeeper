@@ -28,19 +28,46 @@ class FixCharacterImageFormats extends Command {
     public function handle() {
         $masterlistFormat = config('lorekeeper.settings.masterlist_image_format');
         $fullsizeFormat = config('lorekeeper.settings.masterlist_fullsizes_format');
+        $this->info($masterlistFormat);
+        $this->info($fullsizeFormat);
 
-        $images = CharacterImage::where('fullsize_extension', '!=', $fullsizeFormat);
+        $images = CharacterImage::where('fullsize_extension', '!=', $fullsizeFormat)->orWhere('extension', '!=', $masterlistFormat);
         if ($images->count()) {
             $this->info('Processing '.$images->count().' images...');
-            $images->update(['fullsize_extension' => $fullsizeFormat]);
 
             foreach ($images->get() as $image) {
-                if (file_exists($image->imagePath.'/'.$image->id.'_'.$image->hash.'_'.$image->fullsize_hash.'_full.'.$masterlistFormat)) {
-                    Image::make($image->imagePath.'/'.$image->id.'_'.$image->hash.'_'.$image->fullsize_hash.'_full.'.$masterlistFormat)->save($image->imagePath.'/'.$image->fullsizeFileName, 100, $fullsizeFormat);
+                // fullsize
+                if (file_exists($image->imagePath.'/'.$image->fullsizeFileName) && ($image->fullsize_extension != $fullsizeFormat)) {
+                    $oldFullsizeFilename = $image->fullsizeFileName;
+                    Image::make($image->imagePath.'/'.$oldFullsizeFilename)->save($image->imagePath.'/'.$image->id.'_'.$image->hash.'_'.$image->fullsize_hash.'_full.'.$fullsizeFormat, 100, $fullsizeFormat);
 
-                    if (file_exists($image->imagePath.'/'.$image->fullsizeFileName)) {
-                        unlink($image->imagePath.'/'.$image->id.'_'.$image->hash.'_'.$image->fullsize_hash.'_full.'.$masterlistFormat);
+                    if (file_exists($image->imagePath.'/'.$oldFullsizeFilename)) {
+                        unlink($image->imagePath.'/'.$oldFullsizeFilename);
                     }
+                    $image->fullsize_extension = $fullsizeFormat;
+                    $image->save();
+                } elseif (!file_exists($image->imagePath.'/'.$image->fullsizeFileName)) {
+                    $image->fullsize_extension = null;
+                    $image->save();
+                }
+                // normal
+                if (file_exists($image->imagePath.'/'.$image->imageFileName) && ($image->extension != $masterlistFormat)) {
+                    $oldMasterlistFilename = $image->imageFileName;
+                    Image::make($image->imagePath.'/'.$oldMasterlistFilename)->save($image->imagePath.'/'.$image->id.'_'.$image->hash.'.'.$masterlistFormat, 100, $masterlistFormat);
+
+                    if (file_exists($image->imagePath.'/'.$oldMasterlistFilename)) {
+                        unlink($image->imagePath.'/'.$oldMasterlistFilename);
+                    }
+
+                    // thumbnail
+                    $oldThumbnailFilename = $image->thumbnailFileName;
+                    Image::make($image->imagePath.'/'.$oldThumbnailFilename)->save($image->imagePath.'/'.$image->id.'_'.$image->hash.'_th.'.$masterlistFormat, 100, $masterlistFormat);
+
+                    if (file_exists($image->imagePath.'/'.$oldThumbnailFilename)) {
+                        unlink($image->imagePath.'/'.$oldThumbnailFilename);
+                    }
+                    $image->extension = $masterlistFormat;
+                    $image->save();
                 }
             }
         }
