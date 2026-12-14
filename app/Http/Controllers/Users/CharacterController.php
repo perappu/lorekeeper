@@ -4,12 +4,12 @@ namespace App\Http\Controllers\Users;
 
 use App\Facades\Settings;
 use App\Http\Controllers\Controller;
+use App\Models\Character\CharacterFolder;
 use App\Models\Character\CharacterTransfer;
 use App\Services\CharacterManager;
+use App\Services\FolderManager;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
-use App\Services\FolderManager;
-use App\Models\Character\CharacterFolder;
 
 class CharacterController extends Controller {
     /*
@@ -31,7 +31,7 @@ class CharacterController extends Controller {
 
         return view('home.characters', [
             'characters' => $characters,
-            'folders' => ['None' => 'None'] + Auth::user()->folders()->pluck('name', 'id')->toArray(),
+            'folders'    => ['None' => 'None'] + Auth::user()->folders()->pluck('name', 'id')->toArray(),
         ]);
     }
 
@@ -70,22 +70,24 @@ class CharacterController extends Controller {
     }
 
     /**
-     * Gets the create folder modal
+     * Gets the create folder modal.
      */
-    public function getCreateFolder()
-    {
+    public function getCreateFolder() {
         return view('home._create_edit_folder', [
             'folder' => new CharacterFolder,
         ]);
     }
 
     /**
-     * Gets the edit folder modal
+     * Gets the edit folder modal.
+     *
+     * @param mixed $id
      */
-    public function getEditFolder($id)
-    {
+    public function getEditFolder($id) {
         $folder = CharacterFolder::find($id);
-        if(!$folder) abort(404);
+        if (!$folder) {
+            abort(404);
+        }
 
         return view('home._create_edit_folder', [
             'folder' => $folder,
@@ -93,41 +95,57 @@ class CharacterController extends Controller {
     }
 
     /**
-     * Posts create / edit folder
+     * Posts create / edit folder.
+     *
+     * @param mixed|null $id
      */
-    public function postCreateEditFolder(Request $request, FolderManager $service, $id = null)
-    {
-        if($id) {
+    public function postCreateEditFolder(Request $request, FolderManager $service, $id = null) {
+        if ($id) {
             $folder = CharacterFolder::find($id);
-            if(!$folder) abort(404);
-            if(!$service->editFolder($request->only(['name', 'description']), Auth::user(), $folder)) {
-                foreach($service->errors()->getMessages()['error'] as $error) flash($error)->error();
+            if (!$folder) {
+                abort(404);
             }
-            else flash('Folder edited successfully.')->success();
-            return redirect()->back();
+            if (!$service->editFolder($request->only(['name', 'description']), Auth::user(), $folder)) {
+                foreach ($service->errors()->getMessages()['error'] as $error) {
+                    flash($error)->error();
+                }
+            } else {
+                flash('Folder edited successfully.')->success();
+            }
 
-        }
-        else {
-            if(!$service->createFolder($request->only(['name', 'description']), Auth::user())) {
-                foreach($service->errors()->getMessages()['error'] as $error) flash($error)->error();
+            return redirect()->back();
+        } else {
+            if (!$service->createFolder($request->only(['name', 'description']), Auth::user())) {
+                foreach ($service->errors()->getMessages()['error'] as $error) {
+                    flash($error)->error();
+                }
+            } else {
+                flash('Folder created successfully.')->success();
             }
-            else flash('Folder created successfully.')->success();
+
             return redirect()->back();
         }
     }
 
     /**
-     * Deletes a folder
+     * Deletes a folder.
+     *
+     * @param mixed $id
      */
-    public function postDeleteFolder(FolderManager $service, $id)
-    {
+    public function postDeleteFolder(FolderManager $service, $id) {
         $folder = CharacterFolder::find($id);
-        if(!$folder) abort(404);
-
-        if(!$service->deleteFolder($folder)) {
-            foreach($service->errors()->getMessages()['error'] as $error) flash($error)->error();
+        if (!$folder) {
+            abort(404);
         }
-        else flash('Folder deleted successfully.')->success();
+
+        if (!$service->deleteFolder($folder)) {
+            foreach ($service->errors()->getMessages()['error'] as $error) {
+                flash($error)->error();
+            }
+        } else {
+            flash('Folder deleted successfully.')->success();
+        }
+
         return redirect()->back();
     }
 

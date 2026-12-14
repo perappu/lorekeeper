@@ -1764,12 +1764,11 @@ class CharacterManager extends Service {
      * @param int       $cooldown
      * @param string    $logType
      */
-    public function moveCharacter($character, $recipient, $data, $cooldown = -1, $logType = null)
-    {   
-        if($character->folder_id) {
+    public function moveCharacter($character, $recipient, $data, $cooldown = -1, $logType = null) {
+        if ($character->folder_id) {
             $character->folder_id = null;
             $character->save();
-        } 
+        }
         $sender = $character->user;
         if (!$sender) {
             $sender = $character->owner_url;
